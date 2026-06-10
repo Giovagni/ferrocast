@@ -1,3 +1,4 @@
+use sdl2::audio::{AudioQueue, AudioSpecDesired};
 use sdl2::event::Event;
 use sdl2::keyboard::{Keycode, Scancode};
 use sdl2::pixels::Color;
@@ -28,6 +29,28 @@ const MAP: [[u8; MAP_N]; MAP_N] = [
     [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
     [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
 ];
+
+// Generate a sine-wave tone with linear fade-out. f0→f1 sweep, vol in [0,1].
+fn tone(f0: f32, f1: f32, ms: u32, vol: f32) -> Vec<f32> {
+    let n = (44100 * ms / 1000) as usize;
+    (0..n).map(|i| {
+        let p = i as f32 / n as f32;
+        ((i as f32 / 44100.0) * (f0 + (f1 - f0) * p) * std::f32::consts::TAU).sin()
+            * vol * (1.0 - p)
+    }).collect()
+}
+
+// Wall collision: two harmonics (180 Hz + 540 Hz) with exponential decay — sharp stony thud.
+fn knock() -> Vec<f32> {
+    let n = (44100 * 90 / 1000) as usize;
+    (0..n).map(|i| {
+        let p = i as f32 / n as f32;
+        let t = i as f32 / 44100.0;
+        ((t * 75.0 * std::f32::consts::TAU).sin() * 0.70
+       + (t * 225.0 * std::f32::consts::TAU).sin() * 0.30)
+            * 0.30 * (-p * 6.0_f32).exp()
+    }).collect()
+}
 
 fn wall_color(tile: u8, dark: bool) -> Color {
     let (r, g, b): (u8, u8, u8) = match tile {
@@ -63,11 +86,13 @@ impl Player {
         if self.z <= 0.0 { self.z = 0.0; self.vz = 0.0; }
     }
 
-    fn walk(&mut self, speed: f64) {
+    fn walk(&mut self, speed: f64) -> bool {
         let nx = self.x + self.dx * speed;
         let ny = self.y + self.dy * speed;
-        if MAP[self.y as usize][nx as usize] == 0 { self.x = nx; }
-        if MAP[ny as usize][self.x as usize] == 0 { self.y = ny; }
+        let mut hit = false;
+        if MAP[self.y as usize][nx as usize] == 0 { self.x = nx; } else { hit = true; }
+        if MAP[ny as usize][self.x as usize] == 0 { self.y = ny; } else { hit = true; }
+        hit
     }
 
     fn rotate(&mut self, angle: f64) {
@@ -157,17 +182,24 @@ fn main() {
     let sdl = sdl2::init().unwrap();
     let video = sdl.video().unwrap();
     let window = video
-        .window("Ferrocast  |  WASD = move  |  Esc = quit", W, H)
+        .window("Ferrocast  |  WASD / Arrows = move  |  Space = jump  |  Esc = quit", W, H)
         .position_centered()
         .build()
         .unwrap();
     let mut canvas = window.into_canvas().present_vsync().build().unwrap();
     let mut events = sdl.event_pump().unwrap();
 
+    let audio_sub = sdl.audio().unwrap();
+    let spec = AudioSpecDesired { freq: Some(44100), channels: Some(1), samples: None };
+    let audio: AudioQueue<f32> = audio_sub.open_queue(None, &spec).unwrap();
+    audio.resume();
+
     let mut player = Player::new();
     let mut last = Instant::now();
     let mut fps_timer = Instant::now();
     let mut fps_count = 0u32;
+    let mut step_t = 0.35f64; // start ready so first footstep plays immediately
+    let mut knock_t = 0.5f64; // cooldown between collision sounds
 
     'game: loop {
         let dt = last.elapsed().as_secs_f64();
@@ -179,15 +211,44 @@ fn main() {
             }
         }
 
-        let ks = events.keyboard_state();
-        let ms = 3.0 * dt; // movement speed (cells/sec)
-        let rs = 2.0 * dt; // rotation speed (rad/sec)
-        if ks.is_scancode_pressed(Scancode::W) || ks.is_scancode_pressed(Scancode::Up)    { player.walk(ms); }
-        if ks.is_scancode_pressed(Scancode::S) || ks.is_scancode_pressed(Scancode::Down)  { player.walk(-ms); }
-        if ks.is_scancode_pressed(Scancode::A) || ks.is_scancode_pressed(Scancode::Left)  { player.rotate(-rs); }
-        if ks.is_scancode_pressed(Scancode::D) || ks.is_scancode_pressed(Scancode::Right) { player.rotate(rs); }
-        if ks.is_scancode_pressed(Scancode::Space) { player.jump(); }
+        let (w, s, a, d, space) = {
+            let ks = events.keyboard_state();
+            (
+                ks.is_scancode_pressed(Scancode::W) || ks.is_scancode_pressed(Scancode::Up),
+                ks.is_scancode_pressed(Scancode::S) || ks.is_scancode_pressed(Scancode::Down),
+                ks.is_scancode_pressed(Scancode::A) || ks.is_scancode_pressed(Scancode::Left),
+                ks.is_scancode_pressed(Scancode::D) || ks.is_scancode_pressed(Scancode::Right),
+                ks.is_scancode_pressed(Scancode::Space),
+            )
+        };
+        let ms = 3.0 * dt;
+        let rs = 2.0 * dt;
+        let was_grounded = player.z == 0.0;
+        let mut collided = false;
+        if w { if player.walk(ms)  { collided = true; } }
+        if s { if player.walk(-ms) { collided = true; } }
+        if a { player.rotate(-rs); }
+        if d { player.rotate(rs); }
+        if space { player.jump(); }
         player.update_z(dt);
+
+        // Sounds (skip if audio queue already has ~25ms buffered)
+        let q = audio.size();
+        if (w || s) && !collided {
+            step_t += dt;
+            if step_t >= 0.35 {
+                step_t = 0.0;
+                if q < 4096 { let _ = audio.queue_audio(&tone(110.0, 110.0, 70, 0.10)); }
+            }
+        } else {
+            step_t = 0.35; // reset so next walk starts with an immediate step
+        }
+        knock_t += dt;
+        if collided && knock_t >= 0.5 && q < 4096 {
+            knock_t = 0.0;
+            let _ = audio.queue_audio(&knock());
+        }
+        if was_grounded && player.z > 0.0 { let _ = audio.queue_audio(&tone(220.0, 550.0, 110, 0.22)); }
 
         canvas.set_draw_color(Color::BLACK);
         canvas.clear();
@@ -197,7 +258,7 @@ fn main() {
         fps_count += 1;
         if fps_timer.elapsed().as_secs() >= 1 {
             canvas.window_mut()
-                .set_title(&format!("Ferrocast  |  {} FPS  |  WASD = move  |  Space = jump  |  Esc = quit", fps_count))
+                .set_title(&format!("Ferrocast  |  {} FPS  |  WASD / Arrows = move  |  Space = jump  |  Esc = quit", fps_count))
                 .unwrap();
             fps_count = 0;
             fps_timer = Instant::now();
