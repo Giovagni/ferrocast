@@ -67,14 +67,14 @@ Top-down view:                Screen result:
 
 ## Controls
 
-| Key | Action |
-|-----|--------|
-| `W` / `↑` | Move forward |
+| Key       | Action        |
+| --------- | ------------- |
+| `W` / `↑` | Move forward  |
 | `S` / `↓` | Move backward |
-| `A` / `←` | Rotate left |
-| `D` / `→` | Rotate right |
-| `Space` | Jump |
-| `Esc` | Quit |
+| `A` / `←` | Rotate left   |
+| `D` / `→` | Rotate right  |
+| `Space`   | Jump          |
+| `Esc`     | Quit          |
 
 ---
 
@@ -110,18 +110,17 @@ The world is a hardcoded 16×16 grid. Edit `MAP` in `src/main.rs` to design your
 
 ### Prerequisites
 
-| What | How |
-|------|-----|
-| **Rust** | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh` |
-| **SDL2** (macOS) | `brew install sdl2` — if linking still fails, run `cargo clean && cargo run` |
-| **SDL2** (Ubuntu/Debian) | `sudo apt install libsdl2-dev` |
-| **SDL2** (Windows) | Add `features = ["bundled"]` to `Cargo.toml` — Cargo compiles SDL2 from source, no manual setup |
+| What                     | How                                                                                             |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| **Rust**                 | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh`                               |
+| **SDL2** (macOS)         | `brew install sdl2` — if linking still fails, run `cargo clean && cargo run`                    |
+| **SDL2** (Ubuntu/Debian) | `sudo apt install libsdl2-dev`                                                                  |
+| **SDL2** (Windows)       | Add `features = ["bundled"]` to `Cargo.toml` — Cargo compiles SDL2 from source, no manual setup |
 
 ### Run
 
 ```bash
-git clone https://github.com/yourusername/raycaster
-cd raycaster
+git clone https://github.com/yourusername/ferrocast
 cargo run
 ```
 
