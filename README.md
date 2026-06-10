@@ -2,7 +2,7 @@
   <img src="assets/icon.svg" width="96" alt="Raycaster icon"/>
 </p>
 
-<h1 align="center">Raycaster</h1>
+<h1 align="center">Ferrocast</h1>
 
 <p align="center">
   A Doom-style 3D engine in <strong>~140 lines of Rust</strong>.<br/>
@@ -128,13 +128,20 @@ First build takes ~1–2 minutes (SDL2 bindings compile). Subsequent builds are 
 
 ```bash
 cargo build --release
-./target/release/raycaster
+./target/release/ferrocast
 
 # Check binary size
-ls -lh target/release/raycaster   # → ~280 KB stripped on macOS/Linux
+ls -lh target/release/ferrocast   # → ~280 KB stripped on macOS/Linux
 ```
 
 The `[profile.release]` in `Cargo.toml` sets `opt-level = "z"`, `lto = true`, and `strip = true` to squeeze the binary as small as possible.
+
+To go further, compress the binary with **UPX** (~50% reduction):
+
+```bash
+brew install upx          # macOS
+upx --best target/release/ferrocast   # → ~130 KB
+```
 
 ---
 

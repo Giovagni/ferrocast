@@ -157,7 +157,7 @@ fn main() {
     let sdl = sdl2::init().unwrap();
     let video = sdl.video().unwrap();
     let window = video
-        .window("Raycaster  |  WASD = move  |  Esc = quit", W, H)
+        .window("Ferrocast  |  WASD = move  |  Esc = quit", W, H)
         .position_centered()
         .build()
         .unwrap();
@@ -197,7 +197,7 @@ fn main() {
         fps_count += 1;
         if fps_timer.elapsed().as_secs() >= 1 {
             canvas.window_mut()
-                .set_title(&format!("Raycaster  |  {} FPS  |  WASD = move  |  Space = jump  |  Esc = quit", fps_count))
+                .set_title(&format!("Ferrocast  |  {} FPS  |  WASD = move  |  Space = jump  |  Esc = quit", fps_count))
                 .unwrap();
             fps_count = 0;
             fps_timer = Instant::now();
