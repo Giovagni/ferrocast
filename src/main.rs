@@ -168,8 +168,8 @@ fn main() {
         let rs = 2.0 * dt; // rotation speed (rad/sec)
         if ks.is_scancode_pressed(Scancode::W) || ks.is_scancode_pressed(Scancode::Up)    { player.walk(ms); }
         if ks.is_scancode_pressed(Scancode::S) || ks.is_scancode_pressed(Scancode::Down)  { player.walk(-ms); }
-        if ks.is_scancode_pressed(Scancode::A) || ks.is_scancode_pressed(Scancode::Left)  { player.rotate(rs); }
-        if ks.is_scancode_pressed(Scancode::D) || ks.is_scancode_pressed(Scancode::Right) { player.rotate(-rs); }
+        if ks.is_scancode_pressed(Scancode::A) || ks.is_scancode_pressed(Scancode::Left)  { player.rotate(-rs); }
+        if ks.is_scancode_pressed(Scancode::D) || ks.is_scancode_pressed(Scancode::Right) { player.rotate(rs); }
 
         canvas.set_draw_color(Color::BLACK);
         canvas.clear();
