@@ -1,0 +1,19 @@
+name: PR Title Check
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate PR title
+        run: |
+          TITLE="${{ github.event.pull_request.title }}"
+          if [[ ! "$TITLE" =~ ^(feat|fix|chore): ]]; then
+            echo "::error::PR title must start with 'feat:', 'fix:', or 'chore:'"
+            echo "Got: \"$TITLE\""
+            exit 1
+          fi
+          echo "Title is valid: $TITLE"
