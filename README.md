@@ -5,14 +5,14 @@
 <h1 align="center">Ferrocast</h1>
 
 <p align="center">
-  A Doom-style 3D engine in <strong>~140 lines of Rust</strong>.<br/>
+  A Doom-style 3D engine in <strong>~200 lines of Rust</strong>.<br/>
   No game engine &nbsp;·&nbsp; no assets &nbsp;·&nbsp; just math.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Rust-2021-orange?logo=rust&logoColor=white" alt="Rust"/>
-  <img src="https://img.shields.io/badge/SDL2-2.x-005BBB" alt="SDL2"/>
-  <img src="https://img.shields.io/badge/binary-%3C300%20KB-brightgreen" alt="size"/>
+  <img src="https://img.shields.io/badge/deps-minifb%20%2B%20cpal-blue" alt="deps"/>
+  <img src="https://img.shields.io/badge/binary-%3C100%20KB-brightgreen" alt="size"/>
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="MIT"/>
 </p>
 
@@ -35,8 +35,8 @@ No meshes, no OpenGL, no textures loaded from disk. The "3D" is a carefully craf
 - Minimap overlay (top-left corner)
 - Framerate-independent movement via delta-time
 - FPS counter in the window title
-- Single `main.rs` file — the entire engine in one place
-- Release binary under **300 KB**
+- Single `main.rs` file — the entire engine in ~200 lines
+- Release binary around **60 KB** (macOS), no system dependencies
 
 ---
 
@@ -110,39 +110,35 @@ The world is a hardcoded 16×16 grid. Edit `MAP` in `src/main.rs` to design your
 
 ### Prerequisites
 
-| What                     | How                                                                                             |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| **Rust**                 | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh`                               |
-| **SDL2** (macOS)         | `brew install sdl2` — if linking still fails, run `cargo clean && cargo run`                    |
-| **SDL2** (Ubuntu/Debian) | `sudo apt install libsdl2-dev`                                                                  |
-| **SDL2** (Windows)       | Add `features = ["bundled"]` to `Cargo.toml` — Cargo compiles SDL2 from source, no manual setup |
+Only **Rust** is required — no system libraries.
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
 
 ### Run
 
 ```bash
 git clone https://github.com/yourusername/ferrocast
-cargo run
+cargo run --release --target "$(rustc -vV | sed -n 's/^host: //p')"
 ```
 
-First build takes ~1–2 minutes (SDL2 bindings compile). Subsequent builds are fast.
+The explicit `--target` is required: the project rebuilds the standard library
+from source (`-Zbuild-std`, see below), and Cargo only allows that for an
+explicit target. `rustup` picks up the pinned nightly toolchain automatically
+on first build (`rust-toolchain.toml`).
 
-### Release build
+First build compiles `std`, `minifb` and `cpal` (~1 minute). Subsequent builds are fast.
 
-```bash
-cargo build --release
-./target/release/ferrocast
+### How the binary stays small
 
-# Check binary size
-ls -lh target/release/ferrocast   # → ~280 KB stripped on macOS/Linux
-```
-
-The `[profile.release]` in `Cargo.toml` sets `opt-level = "z"`, `lto = true`, and `strip = true` to squeeze the binary as small as possible.
-
-To go further, compress the binary with **UPX** (~50% reduction):
+- `Cargo.toml` → `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`
+- `.cargo/config.toml` → `-Zbuild-std` rebuilds `std` from source with `optimize_for_size`
+- `-Cpanic=immediate-abort` → panics become a plain trap: no unwinding, no panic messages, no `core::fmt` machinery
+- `-Zlocation-detail=none` / `-Zfmt-debug=none` → strips file/line panic metadata and `#[derive(Debug)]` bodies
 
 ```bash
-brew install upx          # macOS
-upx --best target/release/ferrocast   # → ~130 KB
+ls -lh target/<triple>/release/ferrocast   # → ~60 KB on macOS (was ~320 KB on stable defaults)
 ```
 
 ---
@@ -150,13 +146,14 @@ upx --best target/release/ferrocast   # → ~130 KB
 ## Project structure
 
 ```
-raycaster/
-├── Cargo.toml        # one dependency: sdl2
-├── build.rs          # tells the linker where Homebrew installs SDL2
+ferrocast/
+├── Cargo.toml             # two dependencies: minifb, cpal
+├── rust-toolchain.toml    # pins nightly (needed for -Zbuild-std)
+├── .cargo/config.toml     # size-oriented build flags
 ├── assets/
-│   └── icon.svg      # project icon (SVG, scalable)
+│   └── icon.svg           # project icon (SVG, scalable)
 └── src/
-    └── main.rs       # ~140 lines — the entire engine
+    └── main.rs            # ~200 lines — the entire engine
 ```
 
 ---

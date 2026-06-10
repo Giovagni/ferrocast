@@ -1,0 +1,14 @@
+# Rebuild std from source, optimized for size, with panics compiled to a plain
+# abort (no unwinding, no location strings, no fmt machinery). Requires nightly
+# (pinned via rust-toolchain.toml) and an explicit --target on the command line.
+[unstable]
+build-std = ["std", "panic_abort"]
+build-std-features = ["optimize_for_size"]
+
+[build]
+rustflags = [
+    "-Zlocation-detail=none",
+    "-Zfmt-debug=none",
+    "-Zunstable-options",
+    "-Cpanic=immediate-abort",
+]
