@@ -44,11 +44,23 @@ struct Player {
     x: f64, y: f64,
     dx: f64, dy: f64,   // direction vector
     px: f64, py: f64,   // camera plane (perpendicular to dir, controls FOV ~66°)
+    z: f64,             // camera height: 0.0 = ground
+    vz: f64,            // vertical velocity
 }
 
 impl Player {
     fn new() -> Self {
-        Self { x: 2.5, y: 2.5, dx: 1.0, dy: 0.0, px: 0.0, py: 0.66 }
+        Self { x: 2.5, y: 2.5, dx: 1.0, dy: 0.0, px: 0.0, py: 0.66, z: 0.0, vz: 0.0 }
+    }
+
+    fn jump(&mut self) {
+        if self.z == 0.0 { self.vz = 3.5; }
+    }
+
+    fn update_z(&mut self, dt: f64) {
+        self.vz -= 10.0 * dt;
+        self.z += self.vz * dt;
+        if self.z <= 0.0 { self.z = 0.0; self.vz = 0.0; }
     }
 
     fn walk(&mut self, speed: f64) {
@@ -71,10 +83,14 @@ impl Player {
 fn render(canvas: &mut sdl2::render::Canvas<sdl2::video::Window>, p: &Player) {
     let (sw, sh) = (W as i32, H as i32);
 
+    // Shift the horizon up/down based on camera height (jump effect)
+    let z_offset = (p.z * sh as f64 * 0.5) as i32;
+    let horizon = (sh / 2 + z_offset).clamp(0, sh);
+
     canvas.set_draw_color(Color::RGB(30, 30, 70));
-    canvas.fill_rect(Rect::new(0, 0, W, H / 2)).unwrap();
+    canvas.fill_rect(Rect::new(0, 0, W, horizon as u32)).unwrap();
     canvas.set_draw_color(Color::RGB(60, 50, 35));
-    canvas.fill_rect(Rect::new(0, sh / 2, W, H / 2)).unwrap();
+    canvas.fill_rect(Rect::new(0, horizon, W, (sh - horizon) as u32)).unwrap();
 
     // Cast one ray per screen column using DDA
     for col in 0..sw {
@@ -117,8 +133,8 @@ fn render(canvas: &mut sdl2::render::Canvas<sdl2::video::Window>, p: &Player) {
         // Perpendicular distance prevents fisheye distortion
         let perp = if !ns_side { sdx - ddx } else { sdy - ddy };
         let h = (sh as f64 / perp) as i32;
-        let y0 = ((-h / 2) + sh / 2).max(0);
-        let y1 = ((h / 2) + sh / 2).min(sh - 1);
+        let y0 = ((-h / 2) + horizon).max(0);
+        let y1 = ((h / 2) + horizon).min(sh - 1);
 
         canvas.set_draw_color(wall_color(MAP[my as usize][mx as usize], ns_side));
         canvas.draw_line(Point::new(col, y0), Point::new(col, y1)).unwrap();
@@ -170,6 +186,8 @@ fn main() {
         if ks.is_scancode_pressed(Scancode::S) || ks.is_scancode_pressed(Scancode::Down)  { player.walk(-ms); }
         if ks.is_scancode_pressed(Scancode::A) || ks.is_scancode_pressed(Scancode::Left)  { player.rotate(-rs); }
         if ks.is_scancode_pressed(Scancode::D) || ks.is_scancode_pressed(Scancode::Right) { player.rotate(rs); }
+        if ks.is_scancode_pressed(Scancode::Space) { player.jump(); }
+        player.update_z(dt);
 
         canvas.set_draw_color(Color::BLACK);
         canvas.clear();
@@ -179,7 +197,7 @@ fn main() {
         fps_count += 1;
         if fps_timer.elapsed().as_secs() >= 1 {
             canvas.window_mut()
-                .set_title(&format!("Raycaster  |  {} FPS  |  WASD = move  |  Esc = quit", fps_count))
+                .set_title(&format!("Raycaster  |  {} FPS  |  WASD = move  |  Space = jump  |  Esc = quit", fps_count))
                 .unwrap();
             fps_count = 0;
             fps_timer = Instant::now();
