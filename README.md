@@ -30,6 +30,8 @@ No meshes, no OpenGL, no textures loaded from disk. The "3D" is a carefully craf
 - 4 wall types with distinct colors (brown / blue / green / yellow)
 - N/S vs E/W shading — a free directional light, no GPU needed
 - Collision detection against walls
+- Jump mechanic with physics (gravity + vertical velocity)
+- Procedural audio — footsteps, jump, wall collision (no audio files)
 - Minimap overlay (top-left corner)
 - Framerate-independent movement via delta-time
 - FPS counter in the window title
@@ -71,6 +73,7 @@ Top-down view:                Screen result:
 | `S` / `↓` | Move backward |
 | `A` / `←` | Rotate left |
 | `D` / `→` | Rotate right |
+| `Space` | Jump |
 | `Esc` | Quit |
 
 ---
